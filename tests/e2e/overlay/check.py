@@ -141,6 +141,32 @@ if scenario == 'printkey':
         (open(f'{out}/process.txt').read().strip() == 'running', 'Ectolens stays running while the notification can still save', open(f'{out}/process.txt').read().strip()),
     ]
     report(results)
+if scenario == 'extract':
+    # Extract Text in the overlay copies the words and shows them in a notification; the overlay
+    # closes and no Ectolens window opens (it would only if the window was open when the capture began)
+    windows = open(f'{out}/windows.txt').read()
+    viewer = 'com.ectonomic.ectolens normal=true' in windows
+    overlay = [l for l in windows.splitlines() if len(l.split()) > 2 and 'ectolens' in l.split()[2].lower() and 'normal=true' not in l]
+    clip = [' '.join(c[1:]) for c in lines('ECTOLENS-CLIPBOARD') if c[:1] == ['ocr']]
+    images = [c for c in lines('ECTOLENS-CLIPBOARD') if c[:1] == ['image']]
+    notes = [n for n in notifications() if n.get('title') == 'Text Copied to the Clipboard']
+    note = notes[-1] if notes else {}
+    words = 'record-synthetic'
+    shown = __import__('html').unescape(note.get('text', '')).replace('\n', ' | ')
+    results = [
+        (lines('ECTOLENS-FRAME')[:1] == [['400', '196', '799', '508', 'window']], 'a real click on Konsole frames it', str(lines('ECTOLENS-FRAME'))),
+        (bool(clip) and words in clip[-1], "the terminal's words went to the clipboard", str(clip)[:300]),
+        (not images, 'the picture did not (Extract Text copies only the words)', str(images)),
+        (bool(note), 'a notification says the text was copied to the clipboard', str(notifications())[:300]),
+        (words in note.get('text', ''), 'the notification shows the words', note.get('text', '')[:300]),
+        (bool(clip) and shown.strip()[:200] == clip[-1].strip()[:200], 'the notification shows the same words the clipboard holds', f'{shown[:120]!r} vs {clip[-1][:120] if clip else None!r}'),
+        ('Open in Text Editor' in note.get('buttons', []), 'the notification offers Open in Text Editor', note.get('buttons')),
+        (not viewer, 'no Ectolens window opened', windows.strip()[-200:]),
+        (not overlay, 'the overlay closed', '; '.join(overlay)[-200:]),
+        (not open(f'{out}/saved.txt').read().split(), 'nothing was saved to Screenshots', open(f'{out}/saved.txt').read()),
+        (open(f'{out}/process.txt').read().strip() == 'running', "Ectolens stays running while the notification's button can still be pressed", open(f'{out}/process.txt').read().strip()),
+    ]
+    report(results)
 if scenario == 'toggle':
     windows = open(f'{out}/windows.txt').read()
     report([

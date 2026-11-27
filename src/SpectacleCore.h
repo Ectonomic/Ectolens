@@ -238,6 +238,7 @@ private:
     std::unique_ptr<QVariantAnimation> m_delayAnimation;
     std::unique_ptr<QEventLoopLocker> m_eventLoopLocker;
     std::unique_ptr<QEventLoopLocker> m_recordingEventLoopLocker;
+    std::unique_ptr<QEventLoopLocker> m_ocrEventLoopLocker;
 
     // Use ViewerWindow::instance() to get the viewer window.
     ViewerWindow::UniquePointer m_viewerWindow = {nullptr, nullptr};

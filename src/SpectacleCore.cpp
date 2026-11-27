@@ -293,6 +293,9 @@ SpectacleCore::SpectacleCore(QObject *parent)
                 m_returnToViewer = m_captureFromWindow || (m_afterCapture.open && m_afterCapture.openApp.isEmpty());
             }
             if (m_ocrExportInProgress) {
+                // Ectolens: Extract Text copies the words and says so in a notification that shows
+                // them; the Ectolens window comes back only if it was open when the capture started.
+                m_returnToViewer = m_captureFromWindow;
                 if (Settings::closeAfterOcr()) {
                     exportActions.setFlag(ExportManager::Action::Save, false);
                     exportActions.setFlag(ExportManager::Action::CopyPath, false);
@@ -789,13 +792,53 @@ SpectacleCore::SpectacleCore(QObject *parent)
     connect(exportManager, &ExportManager::qrCodeScanned, this, onQRCodeScanned);
 
     auto onOcrTextRecognized = [this](const QString &text, const QStringList &languageCodes, bool success) {
+        Q_UNUSED(languageCodes)
+        // Ectolens: with no window open (Extract Text from the overlay), the notification is the
+        // only place that can say how it went; m_ocrEventLoopLocker kept Ectolens running till now.
+        auto release = qScopeGuard([this] {
+            if (m_quitAfterOcr) {
+                m_quitAfterOcr = false;
+                deleteWindows();
+            }
+            m_ocrEventLoopLocker.reset();
+        });
+        // each notification keeps Ectolens running while it shows (and its button works from the history)
+        auto keepAlive = [this](KNotification *notification, int ms) {
+            if (!m_eventLoopLocker) {
+                m_eventLoopLocker = std::make_unique<QEventLoopLocker>();
+            }
+            notifications.append(notification);
+            auto onExpired = [this, notification] {
+                notifications.removeOne(notification);
+                if (notifications.empty() && m_eventLoopLocker) {
+                    QTimer::singleShot(250, this, [this] {
+                        m_eventLoopLocker.reset();
+                    });
+                }
+            };
+            connect(notification, &QObject::destroyed, this, onExpired);
+            QTimer::singleShot(ms, notification, onExpired);
+        };
+        auto notifyOnly = [keepAlive, this](const QString &title, const QString &text) {
+            if (!isGuiNull() || m_cliOptions[CommandLineOptions::NoNotify]) {
+                return;
+            }
+            auto notification = new KNotification(u"ocrTextExtracted"_s, KNotification::CloseOnTimeout, nullptr);
+            notification->setTitle(title);
+            notification->setText(text);
+            notification->setIconName(u"document-scan"_s);
+            keepAlive(notification, 10000);
+            notification->sendEvent();
+        };
         if (!success) {
             InlineMessageModel::instance()->push(InlineMessageModel::Error, i18nc("@info", "Text extraction failed"));
+            notifyOnly(i18nc("@info:notification title", "Text Not Extracted"), i18nc("@info", "Text extraction failed."));
             return;
         }
 
-        if (text.isEmpty()) {
+        if (text.trimmed().isEmpty()) {
             InlineMessageModel::instance()->push(InlineMessageModel::Copied, i18nc("@info", "No text found in the image"));
+            notifyOnly(i18nc("@info:notification title", "No Text Found"), i18nc("@info", "Nothing was copied."));
             return;
         }
 
@@ -804,38 +847,17 @@ SpectacleCore::SpectacleCore(QObject *parent)
         InlineMessageModel::instance()->push(InlineMessageModel::Extracted,
                                              i18ncp("@info", "Copied the text: %1 line", "Copied the text: %1 lines", lines), text);
 
-        // ensure program stays alive until the notification finishes.
-        if (!m_eventLoopLocker) {
-            m_eventLoopLocker = std::make_unique<QEventLoopLocker>();
-        }
-
+        // Ectolens: the notification shows the words it copied (as many as a notification
+        // has room for), titled with what happened
         auto notification = new KNotification(u"ocrTextExtracted"_s, KNotification::CloseOnTimeout, nullptr);
-        notification->setTitle(i18nc("@info:notification title", "Text Extracted"));
+        notification->setTitle(i18nc("@info:notification title", "Text Copied to the Clipboard"));
 
-        notifications.append(notification);
-
-        auto ocrManager = OcrManager::instance();
-        auto languageNames = ocrManager->availableLanguagesWithNames();
-
-        QStringList displayLanguages;
-        for (const QString &code : languageCodes) {
-            QString displayName = languageNames.value(code, code);
-            if (!displayLanguages.contains(displayName)) {
-                displayLanguages.append(displayName);
-            }
+        constexpr int shownLength = 400;
+        QString shown = text.trimmed();
+        if (shown.size() > shownLength) {
+            shown = shown.left(shownLength).trimmed() + u'…';
         }
-
-        QString languagesText;
-        if (displayLanguages.size() == 1) {
-            languagesText = displayLanguages.first();
-        } else if (displayLanguages.size() == 2) {
-            languagesText = i18nc("@info The variables are language names, e.g. 'English and German'", "%1 and %2", displayLanguages.at(0), displayLanguages.at(1));
-        } else {
-            languagesText = displayLanguages.join(u", "_s);
-        }
-
-        auto notificationText = xi18nc("@info:notification", "Text copied to clipboard.<nl/>Languages used: %1", languagesText);
-        notification->setText(notificationText);
+        notification->setText(shown.toHtmlEscaped());
         notification->setIconName(u"document-scan"_s);
 
         if (!text.isEmpty()) {
@@ -868,26 +890,10 @@ SpectacleCore::SpectacleCore(QObject *parent)
             });
         }
 
-        auto onExpired = [this, notification] {
-            notifications.removeOne(static_cast<KNotification *>(notification));
-
-            if (notifications.empty() && m_eventLoopLocker) {
-                QTimer::singleShot(250, this, [this] {
-                    m_eventLoopLocker.reset();
-                });
-            }
-        };
-        connect(notification, &QObject::destroyed, this, onExpired);
         // We keep the application running for a while to ensure the notification action remains available in the history.
         // See: https://bugs.kde.org/show_bug.cgi?id=514434
-        QTimer::singleShot(180000, notification, onExpired);
-
+        keepAlive(notification, 180000);
         notification->sendEvent();
-
-        if (m_quitAfterOcr) {
-            m_quitAfterOcr = false;
-            deleteWindows();
-        }
     };
 
     // Connect to OCR manager
@@ -1015,6 +1021,9 @@ bool SpectacleCore::performOcrExtraction(const QString &languageCode)
     }
 
     inlineMessages->push(InlineMessageModel::Copied, i18nc("@info", "Extracting text from image..."));
+    // Ectolens: Extract Text from the overlay leaves no window open while the words are read;
+    // this keeps Ectolens running until they are copied and the notification is sent.
+    m_ocrEventLoopLocker = std::make_unique<QEventLoopLocker>();
 
     if (languageCode.isEmpty()) {
         ocrManager->recognizeText(image);

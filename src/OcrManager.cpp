@@ -5,6 +5,7 @@
  */
 
 #include "OcrManager.h"
+#include "TestScript.h"
 #include "settings.h"
 #include "spectacle_debug.h"
 
@@ -239,6 +240,8 @@ void OcrManager::handleRecognitionComplete(const QString &text, bool success)
 
         if (!text.isEmpty()) {
             QApplication::clipboard()->setText(text);
+            // for the off-screen tests: what the clipboard holds now, one line
+            TestScript::report(u"ECTOLENS-CLIPBOARD ocr "_s + QApplication::clipboard()->text().replace(u'\n', u" | "_s));
         }
 
         Q_EMIT textRecognized(text, m_activeLanguages, true);

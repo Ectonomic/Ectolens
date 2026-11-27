@@ -40,7 +40,7 @@ export WAYLAND_DISPLAY=ectolens QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=kde
 # The test's own screenshots come from the installed Spectacle, which KWin permits by its own
 # desktop file; Ectolens must earn its permission the same way.
 shot() { spectacle --background --nonotify --fullscreen --output "$1" >> "$OUT/shots.log" 2>&1; }
-case "${SCENARIO:-frame}" in tour|printkey|window|tools|share|video|toggle|annotate|toolclicks|textbox|textzoom|fullrecord|frameundo|frameratio|agent|agentoff|readme-*) SCENE=1;; *) SCENE=;; esac
+case "${SCENARIO:-frame}" in tour|printkey|extract|window|tools|share|video|toggle|annotate|toolclicks|textbox|textzoom|fullrecord|frameundo|frameratio|agent|agentoff|readme-*) SCENE=1;; *) SCENE=;; esac
 # readme-*: the README's pictures, filmed (readme-scenes.sh holds each scene)
 README=; case "${SCENARIO:-frame}" in readme-*) README=1; . "$HERE/readme-scenes.sh";; esac
 # a stand-in notification server, to read what Ectolens says after a capture
@@ -161,6 +161,8 @@ case "${SCENARIO:-frame}" in
   tour) SCRIPT="mark:start;mark:pointing;locate:recordArrow;mark:framed;mark:menu;mark:recording;anatomy;stop;wait:3000";;
   desktops) SCRIPT="hover:800,450;mark:hover-elsewhere;click;wait:300";;
   printkey) SCRIPT="mark:overlay;mark:pointing;framerect;mark:framed;wait:8000";;
+  # extract: Print Screen, Konsole framed by a click, Extract Text clicked: the words copied and shown in a notification, no window
+  extract) SCRIPT="mark:overlay;mark:pointing;framerect;locate:extractText;mark:framed;wait:12000";;
   # Print Screen pressed again while the overlay is up closes it
   toggle) SCRIPT="mark:overlay;wait:8000";;
   share) SCRIPT="sharetargets;mark:overlay;frame:400,196,799,508;mark:framed;wait:1500;menus;anatomy;mark:chooser;mark:escape;wait:2500;mark:after;wait:500";;
@@ -273,7 +275,7 @@ elif [ "${SCENARIO:-frame}" = launch ] || [ "${SCENARIO:-frame}" = input ] || [ 
   sleep 2
   # printkey: Print Screen itself is the desktop entry's own shortcut, which KIO sends as Activate
   # (start mode Gui). The capture shortcuts, such as Meta+Shift+Print, send ActivateAction.
-  ACT=action; case "${SCENARIO:-frame}" in printkey|window|tools|share|video|toggle|annotate|toolclicks|textbox|textzoom|readme-*) ACT=activate;; esac
+  ACT=action; case "${SCENARIO:-frame}" in printkey|extract|window|tools|share|video|toggle|annotate|toolclicks|textbox|textzoom|readme-*) ACT=activate;; esac
   [ -n "$README" ] && readme_before_activate
   case "${SCENARIO:-frame}" in agent|agentoff|readme-agent) ACT=none;; esac
   ACT=$ACT python3 -I - > "$OUT/activate.log" 2>&1 <<'PY'
@@ -531,8 +533,22 @@ PY
             { kill -0 $EL 2>/dev/null && echo running || echo exited; } > "$OUT/process.txt"
             shot "$OUT/after.png"; touch "$W/toggle-done"
           fi
-          if [ "${SCENARIO:-frame}" = printkey ] && [ "$name" = overlay ]; then feed "move 740 400"; feed "sleep 400"; fi
-          if [ "${SCENARIO:-frame}" = printkey ] && [ "$name" = pointing ]; then feed "click"; feed "sleep 700"; fi
+          case "${SCENARIO:-frame}" in printkey|extract)
+            [ "$name" = overlay ] && { feed "move 740 400"; feed "sleep 400"; }
+            [ "$name" = pointing ] && { feed "click"; feed "sleep 700"; };;
+          esac
+          if [ "${SCENARIO:-frame}" = extract ] && [ "$name" = framed ]; then
+            # Extract Text clicked with the real pointer; then what is left on screen once the words are read
+            read -r _ _ IX IY < <(grep "^ECTOLENS-AT extractText " "$OUT/ectolens.log" | tail -1)
+            echo "click extractText $IX $IY" >> "$OUT/steps.log"
+            feed "move $IX $IY"; feed "click"
+            for n in $(seq 1 100); do grep -q "^ECTOLENS-CLIPBOARD ocr" "$OUT/ectolens.log" && break; sleep 0.1; done
+            sleep 2
+            probe_windows > "$OUT/windows.txt"
+            ls -1 "$HOME"/Pictures/Screenshots/ 2>/dev/null > "$OUT/saved.txt"
+            { kill -0 $EL 2>/dev/null && echo running || echo exited; } > "$OUT/process.txt"
+            shot "$OUT/after.png"; touch "$W/extract-done"
+          fi
           if [ "${SCENARIO:-frame}" = printkey ] && [ "$name" = framed ]; then
             # Enter, as a person presses it; then what is left on screen, what was saved, and is Ectolens still running
             feed "key 28"; feed "sleep 3000"
@@ -658,6 +674,7 @@ JS
   [ -z "$WINDOW_TEST" ] && [ -z "$README" ] && [ "${SCENARIO:-frame}" != agent ] && grep -q "^ECTOLENS-SAVED \|^ECTOLENS-FAILED " "$OUT/ectolens.log" && break
   [ "${SCENARIO:-frame}" = desktops ] && grep -q "^ECTOLENS-TOOK " "$OUT/ectolens.log" && break
   [ "${SCENARIO:-frame}" = printkey ] && [ -e "$W/printkey-done" ] && break
+  [ "${SCENARIO:-frame}" = extract ] && [ -e "$W/extract-done" ] && break
   [ "${SCENARIO:-frame}" = toggle ] && [ -e "$W/toggle-done" ] && break
   [ -n "$WINDOW_TEST" ] && grep -q "^ECTOLENS-STEP done" "$OUT/ectolens.log" && break
   { [ "${SCENARIO:-frame}" = tools ] || [ "${SCENARIO:-frame}" = frameundo ] || [ "${SCENARIO:-frame}" = frameratio ] || [ "${SCENARIO:-frame}" = agent ] || [ "${SCENARIO:-frame}" = agentoff ] || [ "${SCENARIO:-frame}" = share ] || [ "${SCENARIO:-frame}" = annotate ] || [ "${SCENARIO:-frame}" = toolclicks ] || [ "${SCENARIO:-frame}" = textbox ]; } && grep -q "^ECTOLENS-STEP done" "$OUT/ectolens.log" && break
