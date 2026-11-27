@@ -71,6 +71,7 @@ Ectolens started from it, the biggest first. Each row links to its section.
 | [Rounded boxes](#rounded-corners-for-boxes) | ❌ No: square corners only | ✅ Yes: Corners in the Rectangle tool's options rounds a box's corners, and they stay round when you resize the box |
 | [Keeping a frame's proportions](#keep-a-frames-proportions) | ❌ No | ✅ Yes: hold Shift while resizing |
 | [Magnifier zoom](#zoom-the-magnifier) | Fixed at 3× | 2× to 16×: hold Ctrl and scroll |
+| [Extract Text](#extract-text) | Copies the words, opens the capture in its window, and says in a notification that text was copied | Copies the words and shows them in a notification; the overlay closes and nothing else opens |
 | [Sharing](#what-a-capture-does-next) | Every share service KDE has, including public Imgur uploads | Only the services that work on your computer |
 
 The pictures below with a divider sweeping across them show the same moment
@@ -149,6 +150,16 @@ YouTube, whose Google sign-in Google blocks. Copy to clipboard and Save as are
 left out too, since After Capture has rows of its own for them. Send via Email
 is listed only when an email app is set to open email links, and Send to Device
 only when KDE Connect has a paired device.
+
+### Extract Text
+
+**Extract Text** reads the words in the frame and copies them to the
+clipboard. The overlay closes, and a notification shows the words it copied,
+with Open in Text Editor for a long passage. Spectacle also opens the capture
+in its window (its Close after extraction setting closes the window again once
+the words are read), and its notification says only that text was copied and
+which languages it read. In Ectolens the window comes back only if it was open
+when you started the capture.
 
 ### Keep a frame's proportions
 
@@ -411,7 +422,8 @@ window, Ectolens resizes the window to fit and puts it back afterward.
 - **Pick Color** magnifies the pixels under the pointer and copies the color
   you click as its hex value.
 - **Measure** draws a line and shows its length, and the width and height it
-  spans, in pixels.
+  spans, in pixels. Hold Ctrl while you draw it, and the magnifier follows the
+  line's end, so you can land both ends on exact pixels.
 - **Open QR Code** appears while the frame holds a QR code, and opens or copies
   what it says. Spectacle reads QR codes in its window, after a capture.
 - **Pin** keeps the capture on top of your other windows, where you can drag
@@ -615,8 +627,8 @@ them, give them to Ectolens in System Settings › Keyboard › Shortcuts.
   input, and judges KWin's own screenshots. The scenarios are `frame`,
   `launch`, `printkey`, `pick`, `input`, `settings`, `desktops`, `tools`,
   `share`, `toggle`, `startup`, `annotate`, `toolclicks`, `textbox`,
-  `textzoom`, `window`, `empty`, `video`, `fullrecord`, `frameundo`, `agent`
-  and `agentoff`. The `agent` runs start `ectolens-mcp` as a made-up agent
+  `textzoom`, `window`, `empty`, `video`, `fullrecord`, `frameundo`,
+  `frameratio`, `extract`, `agent` and `agentoff`. The `agent` runs start `ectolens-mcp` as a made-up agent
   would and answer its requests in the overlay with real clicks and keys,
   judging the dimmed screen, the dialog and what each answer sent. Every run also holds each row,
   bar and open menu to the spacing standard in `src/Gui/EctoTheme.qml`

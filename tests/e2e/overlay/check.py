@@ -1158,6 +1158,14 @@ if scenario == 'frameratio':
     check('Ctrl+Z, Ctrl still held after it, is a shortcut: no magnifier', mag('ctrlshortcut') == 'false', str(mag('ctrlshortcut')))
     check('a drag of an edge with Ctrl held shows the magnifier at once', mag('ctrldrag') == 'true', str(mag('ctrldrag')))
     check('letting go of the drag and Ctrl hides it', mag('ctrldragend') == 'false', str(mag('ctrldragend')))
+    check('Ctrl held before Recording Settings opened showed the magnifier', mag('ctrlaway') == 'true', str(mag('ctrlaway')))
+    check("Ctrl let go while Settings had the keyboard: back in the overlay, the magnifier is gone",
+          mag('ctrlawayback') == 'false', str(mag('ctrlawayback')))
+    # the frame's bottom line (y 678) crosses Konsole (to y 704): green only with the overlay on top again
+    away = f'{out}/magnifier-away.png'
+    line = [Image.open(away).convert('RGB').getpixel((x, 678)) for x in (700, 800, 900)] if os.path.exists(away) else []
+    check('Settings closed with Esc: the overlay is over the windows again (its frame line drawn over Konsole)',
+          bool(line) and all(g > 180 and g > r + 20 and g > b + 100 for r, g, b in line), str(line))
     # Ctrl and the wheel zoom the magnifier (from 3x: two notches up, then four down), the frame unchanged
     factors = {}
     for l in log.splitlines():

@@ -177,6 +177,10 @@ void CaptureWindow::setAllBelowDialogs(bool below)
             layer->setKeyboardInteractivity(below ? LayerShellQt::Window::KeyboardInteractivityNone
                                                   : (SpectacleCore::instance()->videoPlatform()->isRecording() ? LayerShellQt::Window::KeyboardInteractivityNone
                                                                                                               : LayerShellQt::Window::KeyboardInteractivityExclusive));
+            // Ectolens: the layer and the keyboard take effect with the surface's next commit
+            // (layer-shell), and nothing else may draw the overlay again: without a frame of its
+            // own, the overlay stayed under every window after Settings closed
+            window->update();
         }
     }
 }

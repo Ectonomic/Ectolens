@@ -566,6 +566,17 @@ SelectionEditor::SelectionEditor(QObject *parent)
         Q_EMIT frameIsWindowChanged(); // a moved or resized frame is no longer the window
         d->updateHover();
     });
+
+    // Ectolens: when the keyboard goes to a window that isn't the overlay (Settings, a menu of its
+    // own, another app), Ctrl's release goes there too, and the overlay would show the magnifier
+    // until Ctrl was pressed again. Ctrl is taken as let go then; pressed again, it shows again.
+    if (qGuiApp) {
+        connect(qGuiApp, &QGuiApplication::focusWindowChanged, this, [this](QWindow *window) {
+            if (d->ctrlHeld && !qobject_cast<CaptureWindow *>(window)) {
+                d->ctrlReleased();
+            }
+        });
+    }
 }
 
 SelectionEditor *SelectionEditor::instance()

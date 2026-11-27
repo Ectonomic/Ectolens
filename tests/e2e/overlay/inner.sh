@@ -146,7 +146,7 @@ case "${SCENARIO:-frame}" in
   # undo and redo through the frame's moves and resizes and the marks, in order, with the real pointer and keys
   # Shift keeps the frame's proportions (a corner, an edge, Shift pressed mid-drag, a new frame a square);
   # Ctrl held shows the magnifier, a shortcut's Ctrl never does, a drag with Ctrl shows it at once
-  frameratio) SCRIPT="mark:overlay;frame:400,200,800,400;wait:600;framerect;mark:corner;wait:500;framerect;mark:edge;wait:500;framerect;mark:plainedge;wait:500;framerect;mark:holdshift;wait:300;framerect;mark:letshift;wait:500;framerect;mark:square;wait:500;framerect;mark:ctrlhold;prop:magnifier,visible;mark:ctrlrelease;wait:300;prop:magnifier,visible;mark:ctrlshortcut;prop:magnifier,visible;mark:ctrlshortcutend;wait:300;locate:frameLabel;framerect;mark:ctrldrag;prop:magnifier,visible;mark:ctrldragend;wait:300;prop:magnifier,visible;framerect;mark:zoomin;prop:magnifierView,factor;framerect;mark:zoomout;prop:magnifierView,factor;framerect;mark:zoomend;locate:measure;mark:click-measure;mark:ctrlmeasure;prop:magnifier,visible;prop:magnifier,x;mark:ctrlmeasuremore;prop:magnifier,x;mark:ctrlmeasureend;mark:end";;
+  frameratio) SCRIPT="mark:overlay;frame:400,200,800,400;wait:600;framerect;mark:corner;wait:500;framerect;mark:edge;wait:500;framerect;mark:plainedge;wait:500;framerect;mark:holdshift;wait:300;framerect;mark:letshift;wait:500;framerect;mark:square;wait:500;framerect;mark:ctrlhold;prop:magnifier,visible;mark:ctrlrelease;wait:300;prop:magnifier,visible;mark:ctrlshortcut;prop:magnifier,visible;mark:ctrlshortcutend;wait:300;locate:frameLabel;framerect;mark:ctrldrag;prop:magnifier,visible;mark:ctrldragend;wait:300;prop:magnifier,visible;framerect;mark:zoomin;prop:magnifierView,factor;framerect;mark:zoomout;prop:magnifierView,factor;framerect;mark:zoomend;locate:recordArrow;mark:ctrlaway;prop:magnifier,visible;mark:click-recordArrow;locate:recordingSettings;mark:click-recordingSettings;wait:1500;mark:ctrlawayrelease;mark:ctrlawayback;prop:magnifier,visible;locate:measure;mark:click-measure;mark:ctrlmeasure;prop:magnifier,visible;prop:magnifier,x;mark:ctrlmeasuremore;prop:magnifier,x;mark:ctrlmeasureend;mark:end";;
   frameundo) SCRIPT="mark:overlay;frame:400,196,799,508;wait:600;framerect;framehistory;mark:move;wait:900;framerect;framehistory;mark:resize;wait:900;framerect;framehistory;tool:NumberTool;wait:300;mark:number;wait:600;tool:NoTool;wait:300;framerect;framehistory;mark:nudge;wait:900;framerect;framehistory;mark:undo1;framerect;framehistory;mark:undo2;framerect;framehistory;mark:undo3;framerect;framehistory;mark:undo4;framerect;framehistory;mark:undo5;framerect;framehistory;mark:redo1;framerect;framehistory;mark:redo2;framerect;framehistory;mark:redo3;framerect;framehistory;mark:redo4;framerect;framehistory;mark:undo6;framerect;framehistory;mark:undo7;framerect;framehistory;mark:newmove;wait:900;framerect;framehistory;mark:redo5;framerect;framehistory;locate:undoButton;mark:click-undoButton;framerect;framehistory";;
   # an AI agent's requests through ectolens-mcp, the person answering each in the overlay
   agent) SCRIPT="mark:agent1;wait:3000;rect:agentCard;prop:frameHandles,visible;locate:agentCardAdjust;locate:agentCardSend;mark:send1;mark:agent2;wait:3000;rect:agentCard;locate:numberTool;mark:dimclick2;toolinfo;prop:agentCard,nudges;rect:agentCard;framerect;mark:dimkey2;framerect;locate:agentCardRefuse;mark:refuse2;mark:agent3;wait:3000;mark:enter3;mark:agent4;wait:2500;prop:agentCardNote,text;locate:agentCardAdjust;mark:adjust4;rect:agentCard;locate:agentSend;mark:send4;mark:agent5;wait:3000;locate:agentCardAdjust;mark:adjust5;wait:400;prop:frameHandles,visible;framerect;mark:drag5;framerect;locate:agentSend;mark:send5;mark:agent6;wait:3000;prop:agentCardBlur,checked;prop:agentCardBlurNote,text;locate:agentCardBlur;mark:unblur6;wait:600;prop:agentCardBlur,checked;prop:agentCardBlurNote,text;locate:agentCardSend;mark:send6;mark:agent7;wait:3000;prop:agentCardBlur,checked;locate:agentCardBlur;mark:unblur7;wait:600;mark:reblur7;wait:600;prop:agentCardBlur,checked;prop:agentCardBlurNote,text;locate:agentCardSend;mark:send7;mark:end";;
@@ -457,6 +457,12 @@ JS
               zoomout)  for c in "wheel 10" "sleep 120" "wheel 10" "sleep 120" "wheel 10" "sleep 120" "wheel 10" "sleep 400"; do feed "$c"; done
                         shot "$OUT/magnifier-wide.png";;
               zoomend)  feed "release 29"; feed "sleep 200";;
+              # Ctrl held till the magnifier shows, then Record's menu and Recording Settings clicked with it
+              # still down: the dialog takes the keyboard, so Ctrl is let go where the overlay can't hear it;
+              # Esc closes the dialog and the overlay has the keyboard again
+              ctrlaway) for c in "move 452 300" "sleep 150" "press 29" "sleep 700"; do feed "$c"; done;;
+              ctrlawayrelease) feed "release 29"; feed "sleep 300";;
+              ctrlawayback) feed "key 1"; feed "sleep 1200"; shot "$OUT/magnifier-away.png";;
               # Measure on, Ctrl held, the ruler dragged from (500,300) to (560,300), then on to (700,300):
               # the magnifier follows the ruler's end (it stayed where the drag began)
               ctrlmeasure) for c in "move 500 300" "sleep 150" "press 29" "sleep 500" "down" "sleep 60" "move 530 300" "sleep 40" "move 560 300" "sleep 300"; do feed "$c"; done;;
@@ -584,6 +590,12 @@ JS
                       qdbus org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript ectolens-wwhere >/dev/null 2>&1
                       read -r CX CY CW CH < <(grep -o "ECTOLENS-CLIENT .*" "$OUT/kwin.log" | tail -1 | cut -d' ' -f2-); echo "client $CX $CY $CW $CH" >> "$OUT/window-steps.log"
                       feed "move $((CX + 500)) $((CY + 300))"; feed "sleep 300";;
+              # the window resized by the app (wresize): KWin may move it (KWin 6.8 centers it), so where its
+              # inside starts is read again before the next clicks
+              narrow) qdbus org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$W/wwhere.js" ectolens-wwhere >/dev/null 2>&1
+                      qdbus org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null 2>&1; sleep 0.5
+                      qdbus org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript ectolens-wwhere >/dev/null 2>&1
+                      read -r CX CY CW CH < <(grep -o "ECTOLENS-CLIENT .*" "$OUT/kwin.log" | tail -1 | cut -d' ' -f2-); echo "client $CX $CY $CW $CH" >> "$OUT/window-steps.log";;
               click-*) item=${name#click-}; item=${item%%~*}; read -r _ _ IX IY < <(grep "^ECTOLENS-WAT $item " "$OUT/ectolens.log" | tail -1)
                       echo "click $item $IX $IY" >> "$OUT/window-steps.log"
                       feed "move $((CX + IX)) $((CY + IY))"; feed "click"; feed "sleep 700";;
